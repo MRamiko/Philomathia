@@ -20,8 +20,11 @@ it("uses the requested darker night background", () => {
 });
 it("service worker never precaches private navigation HTML", () => {
   const sw = readFileSync("public/sw.js", "utf8");
-  expect(sw).toContain("if(!SHELL.includes(url.pathname))return;");
-  expect(sw).not.toContain("cache.addAll(['/'])");
+  const shell = sw.match(/const SHELL\s*=\s*\[([\s\S]*?)\]/)?.[1] ?? "";
+  expect(shell).toContain("/offline.html");
+  expect(shell).not.toMatch(/["']\/["']/);
+  expect(sw).toMatch(/\.addAll\(SHELL\)/);
+  expect(sw).toMatch(/if\s*\(\s*!SHELL\.includes\(url\.pathname\)\s*\)\s*return;/);
 });
 it("uses the exact requested forest and install colors", () => {
   const css = readFileSync("src/styles.css", "utf8");
