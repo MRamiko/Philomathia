@@ -1,94 +1,94 @@
 # Philomathia (φ)
 
-A mobile-first film and book diary with an adaptive taste engine, grounded in both world and Georgian culture.
+A mobile-first film and book diary and personalized cultural discovery application, with a particular focus on Georgian culture.
 
-Live app: https://philomathia.lovable.app
+**Status:** Development project; the former hosted application is no longer live. This repository contains the source code. Running the full application requires a configured backend.
 
-## Features
+## What the application does
 
-- **Discover** – swipe through films and books on 2:3 cover cards. Every swipe updates your taste immediately; Undo reverses exactly one swipe.
-- **Taste engine** – deterministic, explainable scoring (tags, creators, moods, novelty) with time decay, long/short-term blending, a bounded SQL queue and a diversity slot. Every recommendation shows a grounded reason.
-- **Ask Phi** – describe what you're in the mood for; AI parses the intent (with a rule-based fallback) and SQL returns matching catalog titles.
-- **Search** – fast indexed search across English and Georgian titles.
-- **Library** – your liked, passed and logged titles, paginated 20 at a time.
-- **Profile & Dashboard** – taste portrait, traits, progress stage, Georgian-content preference (Less / Balanced / More), taste reset, data deletion.
-- **Where to watch and buy** – streaming services per region (Georgia first, then Turkey, Germany, UK, US fallback) and Tbilisi bookshop prices and stock for books.
-- **Onboarding** – first-time users pick titles they know to seed their taste.
-- **Letterboxd import** – bring your existing film diary.
-- **Shop stock upload** – bookshops upload stock by CSV (ISBN-matched, validated, error export).
-- **Admin import** – admin-only, resumable catalog imports from official APIs (TMDB, Google Books) with duplicate matching and coverage reports.
-- **Accounts** – email sign-up with confirmation, login, forgot/reset password.
-- **PWA** – installable on Android; offline fallback page; static-shell-only caching.
-- **Responsive** – phones 360–430px, tablet layout from 768px, persistent left sidebar from 1024px.
-- **Languages** – English interface with Georgian (ქართული) interface option and Georgian catalog data.
+| Area | Implementation |
+| --- | --- |
+| Discover | Swipe-based film and book discovery, with undo and personalized recommendations |
+| Taste engine | Explainable scoring using genres, moods, creators, history, novelty and diversity |
+| Ask Phi | Natural-language search with AI intent parsing and a rule-based fallback |
+| Library | Personal lists, ratings and logged titles |
+| Culture | English and Georgian interface and catalog content |
+| Integrations | TMDB, optional Google Books, Letterboxd import, streaming availability and bookshop stock tools |
+| Accounts | Sign-up, sign-in, password recovery, preferences and data deletion |
+| PWA | Installable web app with an offline fallback |
 
-## Tech stack
+Bookshop stock is sample data unless supplied by participating shops; the project does not claim an operational bookshop partnership.
 
-- React 19, TypeScript, TanStack Start (SSR, server functions) on edge runtime
-- Vite 7, Tailwind CSS v4 with semantic theme tokens
-- Lovable Cloud backend: PostgreSQL with row-level security, SQL RPCs, triggers, auth
-- Lovable AI Gateway for Ask Phi and trait enrichment
-- TMDB API (films and streaming providers), Google Books API (optional)
-- Vitest unit tests, Playwright browser tests
+## Architecture
 
-## Project structure
-
-```
-src/
-  routes/             pages (file-based routing)
-    _authenticated/   signed-in pages: discover, search, ask, library, profile,
-                      dashboard, onboarding, item/$id, where-to-watch,
-                      shops, shop-stock, admin-import
-    login, signup, forgot-password, reset-password
-  components/         shared UI (app shell, taste card, motion, posters)
-  lib/                taste math, recommendations, strings, facets, images,
-                      server functions (*.functions.ts, *.server.ts)
-  integrations/       backend client (auto-generated)
-  styles.css          theme tokens, layout and motion
-public/               PWA manifest, icons, service worker, offline page
-scripts/              browser test scripts
+```mermaid
+flowchart TD
+    UI[React / TanStack Start UI] --> SF[Server functions]
+    UI --> AUTH[Supabase authentication]
+    SF --> DB[(PostgreSQL / RLS / SQL RPCs)]
+    SF --> AI[AI gateway]
+    SF --> API[Catalog and streaming APIs]
+    AUTH --> DB
 ```
 
-## Getting started
+The recommendation system combines a deterministic TypeScript scoring implementation with database-side catalog queries and taste-state updates. AI is used to interpret search intent, not to invent catalog results.
 
-Requires Node.js 20+ (or Bun).
+## Technology
+
+React 19, TypeScript, TanStack Start, Vite 8, Tailwind CSS 4, PostgreSQL / Supabase, Drizzle migrations, Vitest, Lovable Cloud and AI Gateway integrations.
+
+## Repository tour
+
+| Path | Contents |
+| --- | --- |
+| [src/routes](src/routes) | File-based routes, authentication and application pages |
+| [src/components](src/components) | Shared UI and interaction components |
+| [src/lib](src/lib) | Recommendations, search parsing, server functions and tests |
+| [src/integrations/supabase](src/integrations/supabase) | Authentication and backend clients |
+| [drizzle/migrations](drizzle/migrations) | Database schema, access policies and subsequent changes |
+| [public](public) | PWA assets and service worker |
+| [scripts](scripts) | Browser smoke-test script |
+| [roadmap.md](roadmap.md) | Development roadmap |
+
+## Local development
+
+Install Bun (the repository tracks `bun.lock`) and a compatible Node.js runtime (22.12+).
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm install
-npm run dev
+git clone https://github.com/MRamiko/Philomathia.git
+cd Philomathia
+bun install --frozen-lockfile
+cp .env.example .env
+# Configure your own backend before starting
+bun run dev
 ```
 
-The app runs at http://localhost:8080.
+The backend must provide the Supabase authentication service and compatible database schema. Review the migrations in order and provision a development database before using account or catalog features. The original Lovable configuration remains part of the codebase; a standalone production deployment has not been verified.
 
-### Environment
+Never use production credentials for local experiments. Only publishable client configuration belongs in VITE-prefixed variables. Keep service-role and provider keys in the server environment.
 
-The `.env` file provides the public backend connection values (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`). Server-side secrets such as `TMDB_API_KEY` and the optional Google Books key are stored as project secrets, never in the browser.
-
-## Scripts
+## Development commands
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the dev server |
-| `npm run build` | Production build |
-| `npm run preview` | Preview the production build |
-| `npm test` | Run unit tests (Vitest) |
-| `npm run lint` | Lint |
-| `npm run format` | Format with Prettier |
+| `bun run dev` | Development server |
+| `bun run test` | Unit tests |
+| `bun run lint` | ESLint |
+| `bun run build` | Production build |
+| `bun run preview` | Preview build |
+| `bun run format` | Format code |
 
-Browser test: `python3 scripts/starter-taste-card.browser.py` checks that a brand-new account sees the honest starter taste card.
+The Python browser script requires a running configured application and its own browser-test dependencies. Unit tests and a successful build do not establish production readiness.
 
-## Security
+## Security and limitations
 
-- Row-level security on every table; roles live in a separate `user_roles` table.
-- Admin and shop actions are checked on the server.
-- Provider API keys are server-only secrets.
-- The service worker never caches private pages, API data or images.
+The source includes role-based access checks, row-level security policies, server-side privileged clients and a restricted service-worker cache. See [SECURITY.md](SECURITY.md) for the security model and verification checklist.
 
-## Known limitations
+- Regional streaming availability depends on provider data.
+- Bookshop prices and inventory are illustrative until real stock is supplied.
+- Account confirmation and external services depend on backend configuration.
+- Offline startup, production performance and end-to-end deployment require further testing.
 
-- Shop prices are sample data until real bookshops upload stock.
-- Streaming data lists services only, without prices; Georgia often has no listings, so nearby regions are shown.
-- Confirmation emails use the default sender until a custom domain is connected.
-- Slow-network startup speed and offline startup are not yet fully verified.
+## Author
+
+Amiran Oniani · [GitHub](https://github.com/MRamiko) · [LinkedIn](https://www.linkedin.com/in/amiran-oniani/)
