@@ -11,7 +11,7 @@ export function isbn13(raw:string):string|null{
  return null;
 }
 export function parseStockCsv(text:string,maxRows=1000):{rows:ParsedRow[];error?:string}{
- const clean=text.replace(/^﻿/,'');
+ const clean=text.replace(/^\uFEFF/,'');
  const lines=clean.split(/\r?\n/).filter(l=>l.trim());
  if(!lines.length)return {rows:[],error:'empty'};
   const first=lines[0]??'';

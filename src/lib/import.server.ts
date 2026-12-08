@@ -4,7 +4,7 @@ import {LANGUAGES,SUBJECTS,moodsFor,normalizeTitle,validIsbn} from './import-rul
 type Item=Database['public']['Tables']['items']['Insert'];
 type Cursor={page?:number;group?:number;offset?:number;pending?:any[];finished?:boolean};
 export async function runImport(db:SupabaseClient<Database>,job:Database['public']['Tables']['import_jobs']['Row'],keys:{tmdb?:string;google?:string}){
- const start=Date.now();let lastRequest=0;let cursor={...job.cursor as Cursor};let imported=job.imported_count,skipped=job.skipped_count;const reasons={...job.skipped_reasons as Record<string,number>};
+ const start=Date.now();let lastRequest=0;const cursor={...job.cursor as Cursor};let imported=job.imported_count,skipped=job.skipped_count;const reasons={...job.skipped_reasons as Record<string,number>};
  const skip=(reason:string)=>{skipped++;reasons[reason]=(reasons[reason]??0)+1;};
  async function api(url:string,work=false){
   for(let attempt=0;attempt<=3;attempt++){
@@ -59,7 +59,7 @@ export async function runImport(db:SupabaseClient<Database>,job:Database['public
     const geo=job.pass_name==='E';if(!raw.title||!raw.author_name?.[0]||!raw.first_publish_year)reason='missing required field';else if(!geo&&(!raw.cover_i||raw.edition_count<15))reason=!raw.cover_i?'no poster':'below threshold';else{
      let description='';try{const work=await api('https://openlibrary.org'+raw.key+'.json',true);description=typeof work.description==='string'?work.description:work.description?.value??'';}catch{ /* Valid metadata survives a missing description. */ }
      let imageSource=raw.cover_i?'openlibrary':null,imageRef=raw.cover_i?String(raw.cover_i):null;
-     if(keys.google&&(!description||!imageRef)){try{const g=await api('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent('intitle:'+raw.title+' inauthor:'+raw.author_name[0])+'&key='+encodeURIComponent(keys.google));const b=g.items?.[0]?.volumeInfo;if(b){description=description||b.description||'';if(!imageRef&&b.imageLinks?.thumbnail){imageSource='googlebooks';imageRef=b.imageLinks.thumbnail.replace(/^http:/,'https:');}}}catch{}}
+     if(keys.google&&(!description||!imageRef)){try{const g=await api('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent('intitle:'+raw.title+' inauthor:'+raw.author_name[0])+'&key='+encodeURIComponent(keys.google));const b=g.items?.[0]?.volumeInfo;if(b){description=description||b.description||'';if(!imageRef&&b.imageLinks?.thumbnail){imageSource='googlebooks';imageRef=b.imageLinks.thumbnail.replace(/^http:/,'https:');}}}catch { /* Optional Google Books enrichment must not block the import. */ }}
      const subjects=(raw.subject??[]).map((s:string)=>s.toLowerCase());const genres=SUBJECTS.filter(s=>subjects.some((v:string)=>v.includes(s))).slice(0,4);if(!genres.length)genres.push('fiction');
      item={media_type:'book',openlibrary_key:raw.key,title_en:raw.title,creator:raw.author_name.join(', '),year:raw.first_publish_year,genres,keywords:subjects.slice(0,8),mood_tags:moodsFor([...genres,...subjects]),page_count:raw.number_of_pages_median??null,isbn:(raw.isbn??[]).map(validIsbn).find(Boolean)??null,is_georgian:geo,description_en:description,image_source:imageSource,image_ref:imageRef,popularity:raw.edition_count??0,source:'openlibrary'};
     }

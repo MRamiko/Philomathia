@@ -19,7 +19,7 @@ type Result={item:Item;reason:string;score:number};
 export function Ask(){
  const parse=useServerFn(parseQuery);const me=useMe();const refresh=useRefresh();
  const [text,setText]=useState('');const [media,setMedia]=useState<'either'|'film'|'book'>('either');const [intent,setIntent]=useState<Intent|null>(null);const [results,setResults]=useState<Result[]|null>(null);const [recent,setRecent]=useState<string[]>([]);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [ai,setAi]=useState(false);const [done,setDone]=useState<string[]>([]);
- useEffect(()=>{try{setRecent(JSON.parse(sessionStorage.getItem('phi-recent-asks')??'[]'));}catch{}},[]);
+ useEffect(()=>{try{setRecent(JSON.parse(sessionStorage.getItem('phi-recent-asks')??'[]'));}catch { /* Ignore unavailable or malformed recent-search storage. */ }},[]);
  async function rank(value:Intent){const finish=startTiming('query time');try{let current=value;let r=await supabase.rpc('ask_rank',{intent:current as never}).abortSignal(AbortSignal.timeout(8000));if(r.error)throw r.error;let rows=r.data as unknown as Result[];
   const soft=current.traits.filter(t=>['tone','themes','complexity','ending'].includes(t.facet));
   if(rows.length<5&&soft.length){current={...current,traits:current.traits.filter(t=>!soft.includes(t))};r=await supabase.rpc('ask_rank',{intent:current as never}).abortSignal(AbortSignal.timeout(8000));if(r.error)throw r.error;rows=r.data as unknown as Result[];setError(`Softened ${soft.map(t=>facetLabel(t.value)).join(', ')}; your genre and length limits still apply.`);}

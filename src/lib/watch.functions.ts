@@ -17,7 +17,7 @@ export const watchProviders=createServerFn({method:'POST'}).middleware([requireS
  const response=await fetch(url);if(!response.ok)throw new Error('Streaming options could not be checked. Please retry.');
  const raw=await response.json() as {results?:Record<string,{link?:string;flatrate?:{provider_name:string}[];rent?:{provider_name:string}[];buy?:{provider_name:string}[]}>};
  const rows=regions.map(region=>{const ge=raw.results?.[region];const providers:Providers={stream:(ge?.flatrate??[]).map(p=>p.provider_name),rent:(ge?.rent??[]).map(p=>p.provider_name),buy:(ge?.buy??[]).map(p=>p.provider_name)};
-  let link:string|null=null;try{const c=new URL(ge?.link??'');if(c.protocol==='https:'&&(c.hostname==='themoviedb.org'||c.hostname.endsWith('.themoviedb.org')||c.hostname==='justwatch.com'||c.hostname.endsWith('.justwatch.com')))link=c.href;}catch{}
+  let link:string|null=null;try{const c=new URL(ge?.link??'');if(c.protocol==='https:'&&(c.hostname==='themoviedb.org'||c.hostname.endsWith('.themoviedb.org')||c.hostname==='justwatch.com'||c.hostname.endsWith('.justwatch.com')))link=c.href;}catch { /* Invalid provider links are omitted. */ }
   return {item_id:data.itemId,region,providers,link,fetched_at:new Date().toISOString()};});
  const saved=await supabaseAdmin.from('watch_availability').upsert(rows);if(saved.error)throw new Error('Could not save streaming options');
  const hit=rows.find(r=>!empty(r.providers))??rows[0]!;return done(hit,hit.region!==regions[0]);

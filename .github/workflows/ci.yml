@@ -8,10 +8,13 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [test, lint, build]
+    name: ${{ matrix.task }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun run test
-      - run: bun run lint
-      - run: bun run build
+      - run: bun run ${{ matrix.task }}

@@ -23,7 +23,7 @@ export function BootDiagnostics() {
     void Promise.allSettled(['serviceWorker' in navigator ? navigator.serviceWorker.getRegistrations() : Promise.resolve([]), 'caches' in window ? caches.keys() : Promise.resolve([])]).then(results => {
       const workers = results[0].status === 'fulfilled' ? results[0].value.length : 'unavailable';
       const names = results[1].status === 'fulfilled' ? results[1].value.join(', ') : 'unavailable';
-      let size = 0; try { for (const storage of [localStorage, sessionStorage]) for (let n = 0; n < storage.length; n++) { const key = storage.key(n); if (key) size += (key.length + (storage.getItem(key)?.length ?? 0)) * 2; } } catch {}
+      let size = 0; try { for (const storage of [localStorage, sessionStorage]) for (let n = 0; n < storage.length; n++) { const key = storage.key(n); if (key) size += (key.length + (storage.getItem(key)?.length ?? 0)) * 2; } } catch { /* Storage may be unavailable in restricted browsing contexts. */ }
       setExtra(`Build: ${import.meta.env.MODE}\nViewport: ${innerWidth} x ${innerHeight}\nService workers: ${workers}\nController: ${navigator.serviceWorker?.controller ? 'active' : 'none'}\nCaches: ${names || 'none'}\nStorage: ${size} bytes`);
     });
     return () => clearTimeout(timer);
