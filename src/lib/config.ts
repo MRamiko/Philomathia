@@ -29,8 +29,26 @@ export const REC = {
 };
 
 export const MOOD_TAGS = [
-  "quiet", "melancholic", "slow", "winter", "political", "tender", "dark", "hopeful", "isolating", "funny",
-  "romantic", "nostalgic", "rural", "satirical", "epic", "family", "mind-bending", "suspenseful", "philosophical", "mysterious",
+  "quiet",
+  "melancholic",
+  "slow",
+  "winter",
+  "political",
+  "tender",
+  "dark",
+  "hopeful",
+  "isolating",
+  "funny",
+  "romantic",
+  "nostalgic",
+  "rural",
+  "satirical",
+  "epic",
+  "family",
+  "mind-bending",
+  "suspenseful",
+  "philosophical",
+  "mysterious",
 ];
 
 // Ask Phi moods mapped onto stored mood_tags.

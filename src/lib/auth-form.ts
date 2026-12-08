@@ -1,5 +1,10 @@
-import { validDisplayName } from './display-name';
-export function signupValidity(name: string, email: string, password: string, confirmation: string) {
+import { validDisplayName } from "./display-name";
+export function signupValidity(
+  name: string,
+  email: string,
+  password: string,
+  confirmation: string,
+) {
   return {
     name: validDisplayName(name),
     email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
