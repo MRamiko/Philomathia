@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/auth-form";
 import { ConfirmDialog, MotionList, Presence } from "@/components/motion";
@@ -105,7 +105,10 @@ function StatusTab({
   keys,
 }: {
   t: (k: string, params?: Record<string, string | number>) => string;
-  keys: any;
+  keys: Pick<
+    UseQueryResult<Awaited<ReturnType<typeof checkKeys>>>,
+    "data" | "isFetching" | "refetch"
+  >;
 }) {
   const progress = useServerFn(importProgress);
   const state = useQuery({ queryKey: ["import-progress"], queryFn: () => progress() });
@@ -147,7 +150,7 @@ function StatusTab({
         <Loading />
       ) : (
         <>
-          {state.data.coverage.map((c: any) => (
+          {state.data.coverage.map((c) => (
             <div className="box stack" key={c.media}>
               <strong>{t(c.media === "film" ? "Films" : "Books")}</strong>
               <span>
@@ -217,7 +220,7 @@ function FilmsTab({
   const [query, setQuery] = useState("");
   const [year, setYear] = useState("");
   const [mode, setMode] = useState<"search" | "georgian" | "top">("search");
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof filmSearch>> | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -274,7 +277,7 @@ function FilmsTab({
         onBack={() => setSummary(null)}
       />
     );
-  const newRows = (result?.rows ?? []).filter((r: any) => !r.existing);
+  const newRows = (result?.rows ?? []).filter((r) => !r.existing);
   return (
     <div className="stack">
       <div className="row">
@@ -318,7 +321,7 @@ function FilmsTab({
       {result && (
         <>
           <div className="row">
-            <Button onClick={() => setSelected(new Set(newRows.map((r: any) => r.tmdb_id)))}>
+            <Button onClick={() => setSelected(new Set(newRows.map((r) => r.tmdb_id)))}>
               {t("Select all new")}
             </Button>
             <Button onClick={() => setSelected(new Set())}>{t("Clear")}</Button>
@@ -327,7 +330,7 @@ function FilmsTab({
             </span>
           </div>
           <MotionList scope="film-review">
-            {result.rows.map((r: any) => (
+            {result.rows.map((r) => (
               <label
                 key={r.tmdb_id}
                 className="list-item"
@@ -418,11 +421,11 @@ function BooksTab({ t }: { t: (k: string, params?: Record<string, string | numbe
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState<"openlibrary" | "google">("openlibrary");
   const [georgian, setGeorgian] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof bookSearch>> | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [lastRows, setLastRows] = useState<any[]>([]);
+  const [lastRows, setLastRows] = useState<Awaited<ReturnType<typeof bookSearch>>["rows"]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function runSearch(page = 1) {
@@ -443,7 +446,7 @@ function BooksTab({ t }: { t: (k: string, params?: Record<string, string | numbe
       setBusy(false);
     }
   }
-  async function runCommit(rows: any[]) {
+  async function runCommit(rows: Awaited<ReturnType<typeof bookSearch>>["rows"]) {
     setBusy(true);
     setError("");
     try {
@@ -466,8 +469,8 @@ function BooksTab({ t }: { t: (k: string, params?: Record<string, string | numbe
         onBack={() => setSummary(null)}
       />
     );
-  const newRows = (result?.rows ?? []).filter((r: any) => !r.exists);
-  const chosen = (result?.rows ?? []).filter((r: any) => selected.has(r.key));
+  const newRows = (result?.rows ?? []).filter((r) => !r.exists);
+  const chosen = (result?.rows ?? []).filter((r) => selected.has(r.key));
   return (
     <div className="stack">
       <div className="row">
@@ -515,7 +518,7 @@ function BooksTab({ t }: { t: (k: string, params?: Record<string, string | numbe
       {result && (
         <>
           <div className="row">
-            <Button onClick={() => setSelected(new Set(newRows.map((r: any) => r.key)))}>
+            <Button onClick={() => setSelected(new Set(newRows.map((r) => r.key)))}>
               {t("Select all new")}
             </Button>
             <Button onClick={() => setSelected(new Set())}>{t("Clear")}</Button>
@@ -524,7 +527,7 @@ function BooksTab({ t }: { t: (k: string, params?: Record<string, string | numbe
             </span>
           </div>
           <MotionList scope="book-review">
-            {result.rows.map((r: any) => (
+            {result.rows.map((r) => (
               <label key={r.key} className="list-item" style={{ opacity: r.exists ? 0.5 : 1 }}>
                 {r.cover ? (
                   <img
@@ -609,11 +612,11 @@ function GeorgianTab({
   const search = useServerFn(wikidataSearch);
   const commit = useServerFn(wikidataCommit);
   const [kind, setKind] = useState<"films" | "books" | null>(null);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof wikidataSearch>> | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [lastRows, setLastRows] = useState<any[]>([]);
+  const [lastRows, setLastRows] = useState<Awaited<ReturnType<typeof wikidataSearch>>["rows"]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function runSearch(k: "films" | "books") {
@@ -626,9 +629,7 @@ function GeorgianTab({
       setResult(r);
       setSelected(
         new Set(
-          r.rows
-            .filter((x: any) => !x.existing || x.existing.willUpdate)
-            .map((x: any) => x.wikidata_id),
+          r.rows.filter((x) => !x.existing || x.existing.willUpdate).map((x) => x.wikidata_id),
         ),
       );
     } catch {
@@ -637,7 +638,7 @@ function GeorgianTab({
       setBusy(false);
     }
   }
-  async function runCommit(rows: any[]) {
+  async function runCommit(rows: Awaited<ReturnType<typeof wikidataSearch>>["rows"]) {
     if (!kind) return;
     setBusy(true);
     setError("");
@@ -661,7 +662,7 @@ function GeorgianTab({
         onBack={() => setSummary(null)}
       />
     );
-  const chosen = (result?.rows ?? []).filter((r: any) => selected.has(r.wikidata_id));
+  const chosen = (result?.rows ?? []).filter((r) => selected.has(r.wikidata_id));
   return (
     <div className="stack">
       <div className="row">
@@ -681,7 +682,7 @@ function GeorgianTab({
       {result && (
         <>
           <MotionList scope="wikidata-review">
-            {result.rows.map((r: any) => (
+            {result.rows.map((r) => (
               <label key={r.wikidata_id} className="list-item">
                 <span className="stack" style={{ flex: 1, minWidth: 0 }}>
                   <strong className="clamp2">{r.title_ka ?? r.title_en}</strong>
@@ -780,11 +781,11 @@ function BulkTab({
     stopped.current = false;
     const timer = setInterval(() => {
       if (stopped.current || busy.current) return;
-      const running = state.data?.jobs.find((j: any) => j.status === "running");
+      const running = state.data?.jobs.find((j) => j.status === "running");
       if (running) void action(running.pass_name, "batch");
       else if (runAll.current) {
         const next = PASS_ORDER.find((id) => {
-          const j = state.data?.jobs.find((x: any) => x.pass_name === id);
+          const j = state.data?.jobs.find((x) => x.pass_name === id);
           return !j || j.status === "pending" || j.status === "paused";
         });
         if (next) void action(next, "start");
@@ -821,7 +822,7 @@ function BulkTab({
         onClick={() => {
           runAll.current = true;
           const next = PASS_ORDER.find((id) => {
-            const j = state.data.jobs.find((x: any) => x.pass_name === id);
+            const j = state.data.jobs.find((x) => x.pass_name === id);
             return !j || j.status === "pending" || j.status === "paused";
           });
           if (next) void action(next, "start");
@@ -831,7 +832,7 @@ function BulkTab({
       </Button>
       {PASS_ORDER.map((id) => {
         const pass = PASSES.find((p) => p.id === id)!;
-        const job = state.data.jobs.find((j: any) => j.pass_name === id);
+        const job = state.data.jobs.find((j) => j.pass_name === id);
         return (
           <div className="box stack" key={id}>
             <h2 className="h2">

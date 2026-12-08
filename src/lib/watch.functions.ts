@@ -1,13 +1,17 @@
+import type { Database, Json } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { WATCH_REGIONS, WATCH_FALLBACK } from "./watch-regions";
 type Providers = { stream: string[]; rent: string[]; buy: string[] };
-const empty = (p: any) => !p || ![...(p.stream ?? []), ...(p.rent ?? []), ...(p.buy ?? [])].length;
+const empty = (p: Json) => {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return true;
+  return ![p.stream, p.rent, p.buy].some((group) => Array.isArray(group) && group.length > 0);
+};
 export const watchProviders = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { itemId: string; region?: string }) => {
     if (typeof data?.itemId !== "string") throw new Error("Invalid");
-    if (data.region && !WATCH_REGIONS.includes(data.region as any))
+    if (data.region && !WATCH_REGIONS.some((region) => region === data.region))
       throw new Error("Invalid region");
     return data;
   })
@@ -31,7 +35,10 @@ export const watchProviders = createServerFn({ method: "POST" })
         .filter((r) => Date.now() - Date.parse(r.fetched_at) < 7 * 86400000)
         .map((r) => [r.region, r]),
     );
-    const done = (row: any, fallback: boolean) => ({
+    const done = (
+      row: Database["public"]["Tables"]["watch_availability"]["Row"],
+      fallback: boolean,
+    ) => ({
       ...row,
       requested: data.region ?? "GE",
       fallback,
@@ -40,13 +47,13 @@ export const watchProviders = createServerFn({ method: "POST" })
       const hit =
         regions.map((r) => fresh.get(r)).find((r) => !empty(r!.providers)) ??
         fresh.get(regions[0]!);
-      return done(hit, hit!.region !== regions[0]);
+      return done(hit!, hit!.region !== regions[0]);
     }
     if (!item.data.tmdb_id)
       return done(
         {
           item_id: data.itemId,
-          region: regions[0],
+          region: regions[0]!,
           providers: {},
           link: null,
           fetched_at: new Date().toISOString(),

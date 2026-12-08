@@ -1,7 +1,13 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeTitle } from "./import-rules";
-type Ctx = { supabase: any; userId: string };
+type Ctx = { supabase: SupabaseClient<Database>; userId: string };
+type StockMatch = Pick<
+  Database["public"]["Tables"]["items"]["Row"],
+  "id" | "title_en" | "title_ka" | "creator"
+>;
 async function shopsFor(context: Ctx) {
   const r = await context.supabase
     .from("user_roles")
@@ -9,10 +15,11 @@ async function shopsFor(context: Ctx) {
     .eq("user_id", context.userId);
   if (r.error) throw r.error;
   const roles = r.data ?? [];
-  const admin = roles.some((x: any) => x.role === "admin");
+  const admin = roles.some((x) => x.role === "admin");
   const shopIds = roles
-    .filter((x: any) => x.role === "shop" && x.shop_id)
-    .map((x: any) => x.shop_id);
+    .filter((x) => x.role === "shop" && x.shop_id)
+    .map((x) => x.shop_id)
+    .filter((id): id is string => id !== null);
   if (!admin && !shopIds.length) throw new Error("Forbidden");
   if (admin) {
     const s = await context.supabase.from("shops").select("id,name,is_sample").order("name");
@@ -51,7 +58,7 @@ export const matchStockRows = createServerFn({ method: "POST" })
     const { shops } = await shopsFor(ctx);
     if (!canWrite(shops, data.shopId)) throw new Error("Forbidden");
     const isbns = [...new Set(data.rows.map((r) => r.isbn))];
-    const byIsbn = new Map<string, any>();
+    const byIsbn = new Map<string, StockMatch>();
     for (let n = 0; n < isbns.length; n += 100) {
       const r = await ctx.supabase
         .from("items")
@@ -63,9 +70,9 @@ export const matchStockRows = createServerFn({ method: "POST" })
     }
     // Fallback: normalized title + author match for rows without an ISBN hit.
     const needsFallback = data.rows.filter((r) => !byIsbn.has(r.isbn) && r.title && r.author);
-    let byIdentity = new Map<string, any>();
+    let byIdentity = new Map<string, StockMatch>();
     if (needsFallback.length) {
-      const all: any[] = [];
+      const all: StockMatch[] = [];
       for (let n = 0; ; n += 1000) {
         const r = await ctx.supabase
           .from("items")

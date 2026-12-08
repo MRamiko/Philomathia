@@ -1,3 +1,4 @@
+import type { Database } from "@/integrations/supabase/types";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -59,10 +60,21 @@ export function TasteCard() {
   }
 
   const groups = [
-    ["Defining", (tr: any) => tr.defining],
-    ["You lean toward", (tr: any) => !tr.defining && ["loves", "leans_toward"].includes(tr.stance)],
-    ["You lean away", (tr: any) => ["avoids", "leans_away"].includes(tr.stance)],
-    ["Still exploring", (tr: any) => tr.stance === "exploring"],
+    ["Defining", (tr: Database["public"]["Tables"]["user_taste"]["Row"]) => tr.defining],
+    [
+      "You lean toward",
+      (tr: Database["public"]["Tables"]["user_taste"]["Row"]) =>
+        !tr.defining && ["loves", "leans_toward"].includes(tr.stance),
+    ],
+    [
+      "You lean away",
+      (tr: Database["public"]["Tables"]["user_taste"]["Row"]) =>
+        ["avoids", "leans_away"].includes(tr.stance),
+    ],
+    [
+      "Still exploring",
+      (tr: Database["public"]["Tables"]["user_taste"]["Row"]) => tr.stance === "exploring",
+    ],
   ] as const;
   const count = me.data?.swipes.length ?? 0;
   const stage = [...STAGES].reverse().find((s) => count >= s.at) ?? STAGES[0];

@@ -52,7 +52,7 @@ function Shops() {
       ) : q.data.length === 0 ? (
         <p>{t("No results")}</p>
       ) : (
-        q.data.map((s: any) => (
+        q.data.map((s) => (
           <div key={s.id} className="box" style={{ marginBottom: 16 }}>
             <strong>{s.name}</strong>
             <p className="muted small">
@@ -60,10 +60,7 @@ function Shops() {
                 ? t("Sample stock and prices")
                 : t("Updated {date}", {
                     date: new Date(
-                      Math.max(
-                        ...s.shop_stock.map((st: any) => new Date(st.updated_at).getTime()),
-                        0,
-                      ),
+                      Math.max(...s.shop_stock.map((st) => new Date(st.updated_at).getTime()), 0),
                     ).toLocaleDateString(appLang === "ka" ? "ka-GE" : "en-GB"),
                   })}
             </p>
@@ -71,7 +68,7 @@ function Shops() {
               {s.address}, {s.city}
             </div>
             <MotionList scope={`shop-${s.id}`}>
-              {s.shop_stock.map((st: any) => (
+              {s.shop_stock.map((st) => (
                 <div key={st.id} className="between small" style={{ padding: "8px 0" }}>
                   <Link to="/item/$id" params={{ id: st.items.id }} className="stock-title">
                     {appLang === "ka" && st.items.title_ka?.trim()

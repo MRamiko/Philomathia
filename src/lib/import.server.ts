@@ -1,12 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { LANGUAGES, SUBJECTS, moodsFor, normalizeTitle, validIsbn } from "./import-rules";
+import type { TmdbMovie, OpenLibraryBook, WikidataBinding } from "./provider-types";
 type Item = Database["public"]["Tables"]["items"]["Insert"];
 type Cursor = {
   page?: number;
   group?: number;
   offset?: number;
-  pending?: any[];
+  pending?: Partial<TmdbMovie & OpenLibraryBook & WikidataBinding>[];
   finished?: boolean;
 };
 export async function runImport(
@@ -142,13 +143,13 @@ export async function runImport(
     normalizeTitle(i.title_en ?? "") + "|" + i.year + "|" + normalizeTitle(i.creator ?? "");
   let processed = 0;
   while (cursor.pending?.length && processed < 40 && Date.now() - start < 18000) {
-    const raw = cursor.pending[0];
+    const raw = cursor.pending[0]!;
     let item: Item | null = null;
     let reason = "missing required field";
     try {
       if (["A", "B", "C"].includes(job.pass_name)) {
         const geo = job.pass_name === "C";
-        const d = await api(
+        const d: TmdbMovie = await api(
           tmdb("/movie/" + raw.id, {
             append_to_response: "credits,keywords,videos,translations",
             language: "en-US",
@@ -159,11 +160,11 @@ export async function runImport(
         else if (!geo && (!d.poster_path || !d.overview))
           reason = !d.poster_path ? "no poster" : "missing required field";
         else {
-          const genres = (d.genres ?? []).map((x: any) => x.name.toLowerCase());
+          const genres = (d.genres ?? []).map((x) => x.name.toLowerCase());
           const keywords = (d.keywords?.keywords ?? [])
             .slice(0, 8)
-            .map((x: any) => x.name.toLowerCase());
-          const ka = d.translations?.translations?.find((x: any) => x.iso_639_1 === "ka")?.data;
+            .map((x) => x.name.toLowerCase());
+          const ka = d.translations?.translations?.find((x) => x.iso_639_1 === "ka")?.data;
           item = {
             media_type: "film",
             tmdb_id: d.id,
@@ -171,7 +172,7 @@ export async function runImport(
             title_ka: ka?.title?.trim() || null,
             description_ka: ka?.overview?.trim() || null,
             original_title: d.original_title,
-            creator: d.credits?.crew?.find((x: any) => x.job === "Director")?.name ?? "",
+            creator: d.credits?.crew?.find((x) => x.job === "Director")?.name ?? "",
             year,
             runtime_minutes: d.runtime || null,
             genres,
@@ -181,7 +182,7 @@ export async function runImport(
             description_en: d.overview ?? "",
             trailer_key:
               d.videos?.results?.find(
-                (x: any) => x.site === "YouTube" && x.type === "Trailer" && x.official,
+                (x) => x.site === "YouTube" && x.type === "Trailer" && x.official,
               )?.key ?? null,
             image_source: d.poster_path ? "tmdb" : null,
             image_ref: d.poster_path ?? null,
@@ -198,7 +199,7 @@ export async function runImport(
             media_type: "book",
             title_en: title,
             title_ka: /[\u10a0-\u10ff]/.test(raw.workLabel?.value ?? "")
-              ? raw.workLabel.value
+              ? (raw.workLabel?.value ?? null)
               : null,
             creator: raw.authorLabel.value,
             year,
@@ -214,7 +215,7 @@ export async function runImport(
         const geo = job.pass_name === "E";
         if (!raw.title || !raw.author_name?.[0] || !raw.first_publish_year)
           reason = "missing required field";
-        else if (!geo && (!raw.cover_i || raw.edition_count < 15))
+        else if (!geo && (!raw.cover_i || (raw.edition_count ?? Number.NaN) < 15))
           reason = !raw.cover_i ? "no poster" : "below threshold";
         else {
           let description = "";
@@ -286,7 +287,7 @@ export async function runImport(
         if (existing) {
           const patch: Record<string, unknown> = {};
           for (const [k, v] of Object.entries(item)) {
-            const old = (existing as any)[k];
+            const old = existing[k as keyof typeof existing];
             if (
               v != null &&
               v !== "" &&
@@ -327,7 +328,7 @@ export async function runImport(
       await db
         .from("import_jobs")
         .update({
-          cursor: cursor as any,
+          cursor: cursor as Json,
           imported_count: imported,
           skipped_count: skipped,
           skipped_reasons: reasons,
@@ -353,7 +354,7 @@ export async function runImport(
   const r = await db
     .from("import_jobs")
     .update({
-      cursor: cursor as any,
+      cursor: cursor as Json,
       imported_count: imported,
       skipped_count: skipped,
       skipped_reasons: reasons,

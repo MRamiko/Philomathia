@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { moodsFor, normalizeTitle, validIsbn } from "./import-rules";
+import type { TmdbMovie, OpenLibraryBook } from "./provider-types";
 type Item = Database["public"]["Tables"]["items"]["Insert"];
 let lastRequest = 0;
 export async function api(url: string, work = false, headers: Record<string, string> = {}) {
@@ -50,12 +51,12 @@ export async function existingByTmdbIds(db: SupabaseClient<Database>, ids: numbe
   }
   return map;
 }
-export function filmItem(d: any, geo: boolean): Item | null {
+export function filmItem(d: TmdbMovie, geo: boolean): Item | null {
   const year = Number(String(d.release_date ?? "").slice(0, 4));
   if (!d.title || !year) return null;
-  const genres = (d.genres ?? []).map((x: any) => x.name.toLowerCase());
-  const keywords = (d.keywords?.keywords ?? []).slice(0, 8).map((x: any) => x.name.toLowerCase());
-  const ka = d.translations?.translations?.find((x: any) => x.iso_639_1 === "ka")?.data;
+  const genres = (d.genres ?? []).map((x) => x.name.toLowerCase());
+  const keywords = (d.keywords?.keywords ?? []).slice(0, 8).map((x) => x.name.toLowerCase());
+  const ka = d.translations?.translations?.find((x) => x.iso_639_1 === "ka")?.data;
   return {
     media_type: "film",
     tmdb_id: d.id,
@@ -63,7 +64,7 @@ export function filmItem(d: any, geo: boolean): Item | null {
     title_ka: ka?.title?.trim() || null,
     description_ka: ka?.overview?.trim() || null,
     original_title: d.original_title,
-    creator: d.credits?.crew?.find((x: any) => x.job === "Director")?.name ?? "",
+    creator: d.credits?.crew?.find((x) => x.job === "Director")?.name ?? "",
     year,
     runtime_minutes: d.runtime || null,
     genres,
@@ -72,9 +73,8 @@ export function filmItem(d: any, geo: boolean): Item | null {
     is_georgian: geo,
     description_en: d.overview ?? "",
     trailer_key:
-      d.videos?.results?.find(
-        (x: any) => x.site === "YouTube" && x.type === "Trailer" && x.official,
-      )?.key ?? null,
+      d.videos?.results?.find((x) => x.site === "YouTube" && x.type === "Trailer" && x.official)
+        ?.key ?? null,
     image_source: d.poster_path ? "tmdb" : null,
     image_ref: d.poster_path ?? null,
     popularity: d.vote_count ?? 0,
@@ -110,7 +110,7 @@ export async function upsertItems(db: SupabaseClient<Database>, items: Item[]) {
       if (existing) {
         const patch: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(item)) {
-          const old = (existing as any)[k];
+          const old = existing[k as keyof typeof existing];
           if (
             v != null &&
             v !== "" &&
@@ -150,7 +150,10 @@ export async function upsertItems(db: SupabaseClient<Database>, items: Item[]) {
   }
   return { imported, updated, skipped, failed };
 }
-export async function bookItemFromOpenLibrary(raw: any, googleKey?: string): Promise<Item | null> {
+export async function bookItemFromOpenLibrary(
+  raw: OpenLibraryBook,
+  googleKey?: string,
+): Promise<Item | null> {
   if (!raw.title || !raw.author_name?.[0] || !raw.first_publish_year) return null;
   let description = "";
   try {

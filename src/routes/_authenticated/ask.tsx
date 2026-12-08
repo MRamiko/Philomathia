@@ -106,11 +106,29 @@ export function Ask() {
   async function remove(kind: keyof Intent, index?: number) {
     if (!intent) return;
     const value = { ...intent };
-    if (Array.isArray(value[kind]))
-      (value as any)[kind] = (value[kind] as unknown[]).filter((_, n) => n !== index);
-    else if (kind === "georgian_only") value.georgian_only = false;
-    else if (kind === "media_type") value.media_type = "either";
-    else (value as any)[kind] = null;
+    switch (kind) {
+      case "traits":
+        value.traits = value.traits.filter((_, n) => n !== index);
+        break;
+      case "genres":
+      case "keywords":
+      case "similar_to":
+      case "creators":
+      case "excluded_genres":
+        value[kind] = value[kind].filter((_, n) => n !== index);
+        break;
+      case "georgian_only":
+        value.georgian_only = false;
+        break;
+      case "media_type":
+        value.media_type = "either";
+        break;
+      case "query":
+        value.query = "";
+        break;
+      default:
+        value[kind] = null;
+    }
     setIntent(value);
     setBusy(true);
     try {

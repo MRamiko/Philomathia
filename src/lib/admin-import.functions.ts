@@ -1,8 +1,11 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import type { TmdbMovie, OpenLibraryBook, GoogleVolume, WikidataBinding } from "./provider-types";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeTitle, validIsbn, moodsFor } from "./import-rules";
 import type { Item } from "./recommend";
-type Ctx = { supabase: any; userId: string };
+type Ctx = { supabase: SupabaseClient<Database>; userId: string };
 async function requireAdmin(context: Ctx) {
   const role = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
   if (role.error || !role.data) throw new Error("Forbidden");
@@ -53,7 +56,7 @@ export const filmSearch = createServerFn({ method: "POST" })
     if (!key) throw new Error("TMDB key required");
     const { api, tmdbUrl, existingByTmdbIds } = await import("./admin-import.server");
     const page = data.page ?? 1;
-    let result;
+    let result: { results?: TmdbMovie[]; total_pages?: number };
     if (data.mode === "search") {
       if (!data.query?.trim()) throw new Error("Enter a title");
       result = await api(
@@ -82,7 +85,7 @@ export const filmSearch = createServerFn({ method: "POST" })
           page: String(page),
         }),
       );
-    const rows = (result.results ?? []).map((r: any) => ({
+    const rows = (result.results ?? []).map((r) => ({
       tmdb_id: r.id,
       title: r.title ?? r.original_title ?? "",
       year: Number(String(r.release_date ?? "").slice(0, 4)) || null,
@@ -92,10 +95,10 @@ export const filmSearch = createServerFn({ method: "POST" })
     }));
     const existing = await existingByTmdbIds(
       context.supabase,
-      rows.map((r: any) => r.tmdb_id),
+      rows.map((r) => r.tmdb_id),
     );
     return {
-      rows: rows.map((r: any) => ({ ...r, existing: existing.get(r.tmdb_id) ?? null })),
+      rows: rows.map((r) => ({ ...r, existing: existing.get(r.tmdb_id) ?? null })),
       page,
       totalPages: Math.min(result.total_pages ?? 1, 500),
     };
@@ -116,14 +119,14 @@ export const filmCommit = createServerFn({ method: "POST" })
     const failed: { label: string; reason: string }[] = [];
     for (const id of data.ids) {
       try {
-        const d = await api(
+        const d: TmdbMovie = await api(
           tmdbUrl("/movie/" + id, key, {
             append_to_response: "credits,keywords,videos,translations",
             language: "en-US",
           }),
         );
         const geo =
-          (d.production_countries ?? []).some((c: any) => c.iso_3166_1 === "GE") ||
+          (d.production_countries ?? []).some((c) => c.iso_3166_1 === "GE") ||
           d.original_language === "ka";
         const item = filmItem(d, geo);
         if (item) items.push(item);
@@ -155,7 +158,14 @@ export const bookSearch = createServerFn({ method: "POST" })
     await requireAdmin(context as unknown as Ctx);
     const { api } = await import("./admin-import.server");
     const page = data.page ?? 1;
-    let rows: any[] = [];
+    let rows: {
+      key: string;
+      title: string;
+      author: string;
+      year: number | null;
+      pages: number | null;
+      cover: string | null;
+    }[] = [];
     let totalPages = 1;
     if (data.provider === "openlibrary") {
       const u = new URL("https://openlibrary.org/search.json");
@@ -167,9 +177,9 @@ export const bookSearch = createServerFn({ method: "POST" })
       u.searchParams.set("page", String(page));
       if (data.georgian) u.searchParams.set("language", "geo");
       if (data.query?.trim()) u.searchParams.set("q", data.query.trim());
-      const result = await api(u.href);
+      const result: { numFound?: number; docs?: OpenLibraryBook[] } = await api(u.href);
       totalPages = Math.min(Math.ceil((result.numFound ?? 0) / 20), 100);
-      rows = (result.docs ?? []).map((r: any) => ({
+      rows = (result.docs ?? []).map((r) => ({
         key: r.key,
         title: r.title ?? "",
         author: (r.author_name ?? []).join(", "),
@@ -181,7 +191,7 @@ export const bookSearch = createServerFn({ method: "POST" })
       const googleKey = process.env["GOOGLE_BOOKS_API_KEY"];
       if (!googleKey) throw new Error("Google Books key required");
       const q = (data.georgian ? "georgian+" : "") + (data.query?.trim() || "literature");
-      const result = await api(
+      const result: { totalItems?: number; items?: GoogleVolume[] } = await api(
         "https://www.googleapis.com/books/v1/volumes?q=" +
           encodeURIComponent(q) +
           "&maxResults=20&startIndex=" +
@@ -190,7 +200,7 @@ export const bookSearch = createServerFn({ method: "POST" })
           encodeURIComponent(googleKey),
       );
       totalPages = Math.min(Math.ceil((result.totalItems ?? 0) / 20), 50);
-      rows = (result.items ?? []).map((r: any) => {
+      rows = (result.items ?? []).map((r) => {
         const v = r.volumeInfo ?? {};
         return {
           key: "gb:" + r.id,
@@ -252,7 +262,7 @@ export const bookCommit = createServerFn({ method: "POST" })
         if (row.key.startsWith("gb:")) {
           const googleKey2 = googleKey;
           if (!googleKey2) throw new Error("Google Books key required");
-          const g = await api(
+          const g: GoogleVolume = await api(
             "https://www.googleapis.com/books/v1/volumes/" +
               row.key.slice(3) +
               "?key=" +
@@ -260,9 +270,8 @@ export const bookCommit = createServerFn({ method: "POST" })
           );
           const v = g.volumeInfo ?? {};
           const isbn =
-            (v.industryIdentifiers ?? [])
-              .map((x: any) => validIsbn(x.identifier ?? ""))
-              .find(Boolean) ?? null;
+            (v.industryIdentifiers ?? []).map((x) => validIsbn(x.identifier ?? "")).find(Boolean) ??
+            null;
           const subjects = (v.categories ?? []).map((s: string) => s.toLowerCase());
           items.push({
             media_type: "book",
@@ -315,7 +324,7 @@ export const wikidataSearch = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await requireAdmin(context as unknown as Ctx);
     const { api } = await import("./admin-import.server");
-    const result = await api(
+    const result: { results?: { bindings?: WikidataBinding[] } } = await api(
       "https://query.wikidata.org/sparql?format=json&query=" +
         encodeURIComponent(WIKIDATA_QUERIES[data.kind]!),
     );
@@ -323,9 +332,9 @@ export const wikidataSearch = createServerFn({ method: "POST" })
     const rows = [];
     for (const b of result.results?.bindings ?? []) {
       const wikidata = b.work.value.split("/").pop();
-      if (seen.has(wikidata)) continue;
+      if (!wikidata || seen.has(wikidata)) continue;
       seen.add(wikidata);
-      const ka = /[ა-ჰ]/.test(b.workLabel?.value ?? "") ? b.workLabel.value : null;
+      const ka = /[ა-ჰ]/.test(b.workLabel?.value ?? "") ? (b.workLabel?.value ?? null) : null;
       rows.push({
         wikidata_id: wikidata,
         title_en: b.workEn?.value ?? b.workLabel?.value ?? "",
@@ -402,6 +411,6 @@ export const wikidataCommit = createServerFn({ method: "POST" })
         description_en: "",
         source: "wikidata",
       }));
-    return upsertItems(context.supabase, items as any);
+    return upsertItems(context.supabase, items);
   });
 export type { Item };

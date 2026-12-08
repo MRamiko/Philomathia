@@ -1,3 +1,4 @@
+import type { Database } from "@/integrations/supabase/types";
 import { useLocale } from "@/lib/locale";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { formatPrice } from "@/lib/strings";
@@ -97,8 +98,12 @@ export function ItemRow({ item, lang, right }: { item: Item; lang: string; right
   );
 }
 
-function shopText(shop: any, key: "name" | "address" | "city", lang: string) {
-  return (lang === "ka" && shop[key + "_ka"]) || shop[key];
+type ShopLabel = Pick<
+  Database["public"]["Tables"]["shops"]["Row"],
+  "name" | "address" | "city" | "name_ka" | "address_ka" | "city_ka"
+>;
+function shopText(shop: ShopLabel | null, key: "name" | "address" | "city", lang: string) {
+  return (lang === "ka" && shop?.[`${key}_ka`]) || shop?.[key] || "";
 }
 export function WhereToBuy({ itemId }: { itemId: string }) {
   const { t, lang: appLang } = useLocale();
@@ -113,18 +118,17 @@ export function WhereToBuy({ itemId }: { itemId: string }) {
         .eq("item_id", itemId);
       if (error) throw error;
       return (data ?? []).sort(
-        (a: any, b: any) =>
-          (b.quantity > 0 ? 1 : 0) - (a.quantity > 0 ? 1 : 0) || a.price_gel - b.price_gel,
+        (a, b) => (b.quantity > 0 ? 1 : 0) - (a.quantity > 0 ? 1 : 0) || a.price_gel - b.price_gel,
       );
     },
   });
   const rows = q.data ?? [];
-  const cheapest = rows.find((r: any) => r.quantity > 0);
+  const cheapest = rows.find((r) => r.quantity > 0);
   return (
     <div className="box">
       <div className="between">
         <strong>{t("Where to buy")}</strong>
-        {rows.length > 0 && rows.every((r: any) => r.shops.is_sample) && (
+        {rows.length > 0 && rows.every((r) => r.shops?.is_sample) && (
           <span className="muted small">{t("Sample stock and prices")}</span>
         )}
       </div>
@@ -142,13 +146,12 @@ export function WhereToBuy({ itemId }: { itemId: string }) {
       )}
       {cheapest && (
         <p className="ok small">
-          {t("Cheapest in stock")}: {shopText((cheapest as any).shops, "name", appLang)},{" "}
-          {shopText((cheapest as any).shops, "city", appLang)} ·{" "}
-          {formatPrice((cheapest as any).price_gel, appLang)}
+          {t("Cheapest in stock")}: {shopText(cheapest.shops, "name", appLang)},{" "}
+          {shopText(cheapest.shops, "city", appLang)} · {formatPrice(cheapest.price_gel, appLang)}
         </p>
       )}
       <MotionList scope={`stock-${itemId}`}>
-        {rows.map((r: any) => (
+        {rows.map((r) => (
           <div key={r.id} className="between small" style={{ padding: "8px 0" }}>
             <span>
               {shopText(r.shops, "name", appLang)}

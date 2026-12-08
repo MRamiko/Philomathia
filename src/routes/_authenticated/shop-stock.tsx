@@ -67,7 +67,7 @@ function ShopStock() {
         <p className="error">{t("Not allowed.")}</p>
       </Shell>
     );
-  const shop = shops.data?.shops.find((s: any) => s.id === shopId) ?? shops.data?.shops[0];
+  const shop = shops.data?.shops.find((s) => s.id === shopId) ?? shops.data?.shops[0];
   async function onFile(file: File) {
     setParseError("");
     setError("");
@@ -181,7 +181,7 @@ function ShopStock() {
         <>
           {(shops.data?.shops.length ?? 0) > 1 && (
             <div className="row">
-              {shops.data!.shops.map((s: any) => (
+              {shops.data!.shops.map((s) => (
                 <button
                   key={s.id}
                   className={`chip ${shop?.id === s.id ? "chip-active" : ""}`}

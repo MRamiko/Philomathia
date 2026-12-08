@@ -1,3 +1,4 @@
+import type { Json } from "@/integrations/supabase/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { REC } from "./config";
@@ -120,7 +121,7 @@ function meOptions() {
         email: u.user?.email ?? "",
         profile,
         swipes: (s.data ?? []) as Swipe[],
-        logs: ((l.data ?? []) as any[]).map((x) => ({
+        logs: (l.data ?? []).map((x) => ({
           ...x,
           rating: x.rating == null ? null : Number(x.rating),
         })) as Log[],
@@ -147,7 +148,7 @@ export async function tasteAction(
   const { error } = await supabase.rpc("taste_action", {
     _item: itemId as string,
     _kind: kind,
-    _value: value as any,
+    _value: value as Json,
     _rules: REC,
   });
   if (error) throw error;
