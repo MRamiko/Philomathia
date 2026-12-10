@@ -2,7 +2,7 @@
 
 A mobile-first film and book diary and personalized cultural discovery application, with a particular focus on Georgian culture.
 
-**Status:** Development project; the former hosted application is no longer live. This repository contains the source code. Running the full application requires a configured backend.
+**Status:** Deployment in progress. The standalone Supabase database has been provisioned and the repository is connected to Cloudflare Workers. The public application and end-to-end functionality have not yet been verified.
 
 ## What the application does
 
